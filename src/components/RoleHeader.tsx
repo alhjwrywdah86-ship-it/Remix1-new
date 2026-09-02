@@ -60,75 +60,105 @@ export default function RoleHeader({
   };
 
   return (
-    <div className="bg-[#1A365D] text-white border-b border-[#C5A021]/30 px-4 py-2.5 shadow-md">
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+    <div className="bg-[#0c2340] text-white border-b border-[#C5A021]/30 px-3 md:px-6 py-2.5 shadow-md">
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2.5">
         {/* Role Selector Tabs */}
-        <div className="flex items-center gap-1.5 bg-[#122846] p-1 rounded-xl border border-white/10 w-full md:w-auto justify-center">
-          <span className="text-[11px] font-bold text-amber-300 px-2 font-serif hidden sm:inline">
-            {isAr ? "نوع الحساب:" : "Role:"}
-          </span>
-
+        <div className="grid grid-cols-4 sm:flex items-center gap-1 bg-[#102a45] p-1 rounded-xl border border-white/10 w-full md:w-auto justify-center">
           <button
             onClick={() => onRoleChange("teacher")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentRole === "teacher"
-                ? "bg-[#C5A021] text-[#1A365D] shadow-sm"
+                ? "bg-[#EAB308] text-[#102a45] shadow-sm font-bold"
                 : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>{isAr ? "حساب المعلم" : "Teacher"}</span>
+            <UserCheck className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "حساب المعلم" : "Teacher"}</span>
           </button>
 
           <button
             onClick={() => onRoleChange("student")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentRole === "student"
-                ? "bg-emerald-500 text-white shadow-sm"
+                ? "bg-[#EAB308] text-[#102a45] shadow-sm font-bold"
                 : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
-            <GraduationCap className="w-3.5 h-3.5" />
-            <span>{isAr ? "مساحة الطالب" : "Student Portal"}</span>
+            <GraduationCap className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "مساحة الطالب" : "Student"}</span>
           </button>
 
           <button
             onClick={() => onRoleChange("parent")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentRole === "parent"
-                ? "bg-amber-600 text-white shadow-sm"
+                ? "bg-[#EAB308] text-[#102a45] shadow-sm font-bold"
                 : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
-            <User className="w-3.5 h-3.5" />
-            <span>{isAr ? "بوابة ولي الأمر" : "Parent Portal"}</span>
+            <User className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "بوابة ولي الأمر" : "Parent"}</span>
           </button>
 
           <button
             onClick={() => onRoleChange("supervisor")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center gap-1.5 cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold font-serif transition-all flex items-center justify-center gap-1 sm:gap-1.5 cursor-pointer ${
               currentRole === "supervisor" || currentRole === "admin"
-                ? "bg-purple-600 text-white shadow-sm"
+                ? "bg-[#EAB308] text-[#102a45] shadow-sm font-bold"
                 : "text-slate-300 hover:text-white hover:bg-white/5"
             }`}
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>{isAr ? "الإدارة التعليمية" : "Educational Admin"}</span>
+            <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0" />
+            <span className="truncate">{isAr ? "الإدارة التعليمية" : "Admin"}</span>
           </button>
         </div>
 
         {/* Right Utility Bar: Profile, Notifications, Language */}
-        <div className="flex items-center gap-3 w-full md:w-auto justify-end">
+        <div className="flex items-center justify-between sm:justify-end gap-2 w-full md:w-auto">
+          {/* Language Switcher */}
+          <button
+            onClick={onToggleLang}
+            className="px-2.5 py-1.5 bg-[#102a45] hover:bg-white/10 text-amber-300 rounded-xl text-xs font-mono font-bold border border-white/10 flex items-center gap-1 cursor-pointer transition-colors shadow-sm"
+          >
+            <Globe className="w-3.5 h-3.5 text-amber-300" />
+            <span>{lang === "ar" ? "EN" : "عربي"}</span>
+          </button>
+
+          {/* Regional Curriculum Selector */}
+          <RegionalCurriculumSelector
+            lang={lang}
+            activeCountryCode={activeCountryCode}
+            onSelectCountry={onSelectCountry}
+            variant="header"
+          />
+
+          {/* User Profile Badge Button */}
+          <button
+            onClick={onOpenProfile}
+            className="px-3 py-1.5 rounded-xl bg-[#102a45] hover:bg-white/10 border border-white/10 text-xs font-serif font-bold text-white flex items-center gap-2 cursor-pointer transition-all shadow-sm"
+          >
+            <div className="w-5 h-5 bg-[#EAB308] text-[#102a45] rounded-full flex items-center justify-center font-bold text-[11px] flex-shrink-0">
+              {currentRole === "teacher" ? "م" : currentRole === "student" ? "ط" : "ش"}
+            </div>
+            <span className="truncate max-w-[120px]">
+              {currentRole === "teacher"
+                ? teacherProfile?.name || (isAr ? "أ. وضاح زليل" : "Teacher")
+                : currentRole === "student"
+                ? (isAr ? "طالب منتسب" : "Student")
+                : (isAr ? "المشرف الإداري" : "Admin")}
+            </span>
+          </button>
+
           {/* Notifications Button */}
           <div className="relative">
             <button
               onClick={() => setShowNotifMenu(!showNotifMenu)}
-              className="p-2 rounded-lg bg-[#122846] hover:bg-white/10 text-amber-300 relative cursor-pointer border border-white/10 transition-colors"
+              className="px-2.5 py-1.5 rounded-xl bg-[#102a45] hover:bg-white/10 text-amber-300 relative cursor-pointer border border-white/10 transition-colors flex items-center gap-1 shadow-sm"
               title={isAr ? "التنبيهات والإشعارات" : "Notifications"}
             >
-              <Bell className="w-4 h-4" />
+              <Bell className="w-4 h-4 text-amber-300" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[9px] font-mono font-bold w-4 h-4 rounded-full flex items-center justify-center animate-bounce">
+                <span className="bg-rose-500 text-white text-[9px] font-mono font-bold px-1.5 py-0.2 rounded-full flex items-center justify-center animate-pulse">
                   {unreadCount}
                 </span>
               )}
@@ -137,7 +167,7 @@ export default function RoleHeader({
             {/* Notifications Menu */}
             {showNotifMenu && (
               <div className="absolute right-0 md:left-0 md:right-auto mt-2 w-80 bg-white text-slate-800 rounded-xl shadow-2xl border-2 border-[#C5A021] z-50 overflow-hidden">
-                <div className="bg-[#1A365D] text-white p-3 flex items-center justify-between border-b border-[#C5A021]">
+                <div className="bg-[#0c2340] text-white p-3 flex items-center justify-between border-b border-[#C5A021]">
                   <div className="flex items-center gap-2">
                     <Bell className="w-4 h-4 text-[#C5A021]" />
                     <span className="font-bold text-xs font-serif">
@@ -184,40 +214,6 @@ export default function RoleHeader({
               </div>
             )}
           </div>
-
-          {/* User Profile Badge Button */}
-          <button
-            onClick={onOpenProfile}
-            className="px-3 py-1.5 rounded-lg bg-[#122846] hover:bg-[#1a3860] border border-[#C5A021]/50 text-xs font-serif font-bold text-white flex items-center gap-2 cursor-pointer transition-all"
-          >
-            <div className="w-5 h-5 bg-[#C5A021] text-[#1A365D] rounded-full flex items-center justify-center font-bold text-[10px]">
-              {currentRole === "teacher" ? "م" : currentRole === "student" ? "ط" : "ش"}
-            </div>
-            <span className="truncate max-w-[120px]">
-              {currentRole === "teacher"
-                ? teacherProfile?.name || (isAr ? "أ. وضاح زليل" : "Teacher")
-                : currentRole === "student"
-                ? (isAr ? "طالب منتسب" : "Student")
-                : (isAr ? "المشرف الإداري" : "Admin")}
-            </span>
-          </button>
-
-          {/* Regional Curriculum Selector */}
-          <RegionalCurriculumSelector
-            lang={lang}
-            activeCountryCode={activeCountryCode}
-            onSelectCountry={onSelectCountry}
-            variant="header"
-          />
-
-          {/* Language Switcher */}
-          <button
-            onClick={onToggleLang}
-            className="px-2.5 py-1.5 bg-[#122846] hover:bg-white/10 text-amber-300 rounded-lg text-xs font-mono font-bold border border-white/10 flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <Globe className="w-3.5 h-3.5" />
-            <span>{lang === "ar" ? "EN" : "عربي"}</span>
-          </button>
         </div>
       </div>
     </div>
