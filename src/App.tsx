@@ -677,8 +677,8 @@ export default function App() {
                     </div>
                     <h1 className="text-2xl md:text-3xl font-serif font-bold text-white">
                       {isAr
-                        ? `مرحباً بك، ${teacherProfile?.fullName || "المعلم الفاضل"}`
-                        : `Welcome, ${teacherProfile?.fullName || "Distinguished Teacher"}`}
+                        ? `مرحباً بك، ${teacherProfile?.name || "المعلم الفاضل"}`
+                        : `Welcome, ${teacherProfile?.name || "Distinguished Teacher"}`}
                     </h1>
                     <p className="text-sm text-slate-300 max-w-2xl font-mono leading-relaxed">
                       {isAr
@@ -753,47 +753,78 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === "classrooms" && <ClassroomManager lang={lang} />}
+            {activeTab === "classrooms" && <ClassroomManager isAr={isAr} />}
             {activeTab === "curriculum_library" && (
-              <CurriculumLibrary lang={lang} activeCountryCode={activeCountryCode} />
+              <CurriculumLibrary lang={lang} onNavigateToTool={(tool) => navigateToTab(tool)} />
             )}
             {activeTab === "planner" && (
-              <LessonPlanner lang={lang} activeCountryCode={activeCountryCode} />
+              <LessonPlanner lang={lang} activeCountryCode={activeCountryCode} teacherProfile={teacherProfile} />
             )}
-            {activeTab === "presentation" && <PresentationGenerator lang={lang} />}
-            {activeTab === "qbank" && <QuestionBank lang={lang} />}
-            {activeTab === "worksheet" && <WorksheetGenerator lang={lang} />}
-            {activeTab === "activity" && <ActivityDesigner lang={lang} />}
-            {activeTab === "teacher_library" && <TeacherLibrary lang={lang} />}
+            {activeTab === "presentation" && (
+              <PresentationGenerator lang={lang} activeCountryCode={activeCountryCode} teacherProfile={teacherProfile} />
+            )}
+            {activeTab === "qbank" && <QuestionBank isAr={isAr} />}
+            {activeTab === "worksheet" && (
+              <WorksheetGenerator isAr={isAr} teacherProfile={teacherProfile} activeCountryCode={activeCountryCode} />
+            )}
+            {activeTab === "activity" && (
+              <ActivityDesigner isAr={isAr} teacherProfile={teacherProfile} activeCountryCode={activeCountryCode} />
+            )}
+            {activeTab === "teacher_library" && (
+              <TeacherLibrary lang={lang} onNavigateToTool={(tool) => navigateToTab(tool)} />
+            )}
             {activeTab === "gradebook" && <Gradebook lang={lang} />}
             {activeTab === "summarizer" && <DocumentSummarizer lang={lang} />}
             {activeTab === "parent" && <ParentMessageTab lang={lang} />}
-            {activeTab === "curriculum" && (
-              <CurriculumGuide lang={lang} activeCountryCode={activeCountryCode} />
-            )}
+            {activeTab === "curriculum" && <CurriculumGuide lang={lang} />}
             {activeTab === "voice" && <VoiceAssistant lang={lang} />}
             {activeTab === "mobile" && <MobilePortal lang={lang} />}
             {activeTab === "about" && <AboutWaddah lang={lang} />}
             {activeTab === "admin" && <AdminPanel lang={lang} />}
-            {activeTab === "online_quizzes" && <StudentQuizPortal lang={lang} />}
-            {activeTab === "smart_analytics" && <SmartAnalytics lang={lang} />}
-            {activeTab === "ai_recommendations" && <AIRecommendationsView lang={lang} />}
+            {activeTab === "online_quizzes" && <StudentQuizPortal isAr={isAr} userRole={currentRole} />}
+            {activeTab === "smart_analytics" && <SmartAnalytics isAr={isAr} userRole={currentRole} />}
+            {activeTab === "ai_recommendations" && <AIRecommendationsView isAr={isAr} userRole={currentRole} />}
 
             {/* Phase 7 LMS Components */}
-            {activeTab === "student_portal" && <StudentPortal lang={lang} />}
-            {activeTab === "assignments_manager" && <AssignmentsManager lang={lang} />}
+            {activeTab === "student_portal" && (
+              <StudentPortal
+                lang={lang}
+                studentName={teacherProfile?.name || (isAr ? "محمد علي" : "Mohammed Ali")}
+              />
+            )}
+            {activeTab === "assignments_manager" && (
+              <AssignmentsManager
+                lang={lang}
+                userRole={currentRole}
+                teacherName={teacherProfile?.name || (isAr ? "أستاذ المادة" : "Teacher")}
+              />
+            )}
             {activeTab === "student_tracking" && <StudentTrackingBoard lang={lang} />}
             {activeTab === "parent_portal" && <ParentPortal lang={lang} />}
-            {activeTab === "messaging" && <EducationalMessaging lang={lang} />}
+            {activeTab === "messaging" && (
+              <EducationalMessaging
+                lang={lang}
+                currentUserName={teacherProfile?.name || (isAr ? "المعلم المحترف" : "Pro Teacher")}
+                currentUserRole={currentRole}
+              />
+            )}
             {activeTab === "gamification" && <GamificationAchievements lang={lang} />}
-            {activeTab === "virtual_classroom" && <VirtualClassroom lang={lang} />}
+            {activeTab === "virtual_classroom" && (
+              <VirtualClassroom
+                lang={lang}
+                currentUserName={teacherProfile?.name || (isAr ? "المعلم المحترف" : "Pro Teacher")}
+                currentUserRole={currentRole}
+              />
+            )}
             {activeTab === "admin_dashboard" && <AdminManagementDashboard lang={lang} />}
 
             {/* Phase 8 Global EdTech Components */}
             {activeTab === "teacher_marketplace" && <TeacherMarketplace lang={lang} />}
             {activeTab === "teachers_community" && <TeachersCommunity lang={lang} />}
             {activeTab === "digital_certificates" && <DigitalCertificates lang={lang} />}
-            {activeTab === "global_search" && <GlobalSmartSearch lang={lang} />}
+            {activeTab === "global_search" && (
+              <GlobalSmartSearch lang={lang} onNavigateTab={(tab) => navigateToTab(tab)} />
+            )}
           </div>
 
           {/* Platform Global Footer */}
@@ -883,15 +914,16 @@ export default function App() {
       {/* GLOBAL MODALS CONTAINER */}
       {showProfileModal && (
         <EnhancedUserProfileModal
-          lang={lang}
           isOpen={showProfileModal}
           onClose={() => setShowProfileModal(false)}
-          profile={teacherProfile || DEFAULT_TEACHER_PROFILE}
-          onSave={(updated) => {
+          userRole={currentRole}
+          teacherProfile={teacherProfile || DEFAULT_TEACHER_PROFILE}
+          onSaveTeacherProfile={(updated) => {
             setTeacherProfile(updated);
             localStorage.setItem("ai_teacher_profile", JSON.stringify(updated));
             setShowProfileModal(false);
           }}
+          isAr={isAr}
         />
       )}
 
