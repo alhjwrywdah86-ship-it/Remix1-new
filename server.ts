@@ -206,8 +206,11 @@ app.get("/apple-touch-icon.png", (req, res) => {
 
 app.get("/sw.js", (req, res) => {
   res.setHeader("Content-Type", "application/javascript; charset=UTF-8");
-  res.setHeader("Cache-Control", "no-cache");
-  const swPath = path.join(process.cwd(), "public", "sw.js");
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.setHeader("Service-Worker-Allowed", "/");
+  const publicSwPath = path.join(process.cwd(), "public", "sw.js");
+  const distSwPath = path.join(process.cwd(), "dist", "sw.js");
+  const swPath = fs.existsSync(publicSwPath) ? publicSwPath : distSwPath;
   if (fs.existsSync(swPath)) {
     return res.sendFile(swPath);
   }
