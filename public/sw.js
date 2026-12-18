@@ -1,19 +1,28 @@
-const CACHE_NAME = 'teacher-app-v10';
+const CACHE_NAME = 'almualim-alarabi-v12';
 const STATIC_ASSETS = [
-  '/',
-  '/index.html',
   '/manifest.json',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/apple-touch-icon.png',
-  '/favicon.ico'
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png'
 ];
+
+// Clean any redirected response so standalone PWA navigation never fails with ERR_FAILED
+async function toCleanResponse(response) {
+  if (!response || !response.redirected) {
+    return response;
+  }
+  const body = await response.arrayBuffer();
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers
+  });
+}
 
 // Install Event
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[SW] Caching core static app shell');
       return cache.addAll(STATIC_ASSETS).catch((err) => {
         console.warn('[SW] Pre-caching warning:', err);
       });
@@ -21,14 +30,13 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activate Event (Clean up old cache versions)
+// Activate Event (Purge all stale cache layers that may hold broken launch artifacts)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
-            console.log('[SW] Clearing old cache layer:', key);
             return caches.delete(key);
           }
         })
@@ -39,10 +47,20 @@ self.addEventListener('activate', (event) => {
 
 // Fetch Event
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
   const url = new URL(event.request.url);
 
-  // Skip non-GET requests or WebSocket / HMR traffic
-  if (event.request.method !== 'GET' || url.pathname.includes('vite') || url.pathname.includes('@vite')) {
+  // Only handle same-origin HTTP(S) requests; skip Vite HMR and third-party origins
+  if (
+    !url.protocol.startsWith('http') ||
+    url.origin !== self.location.origin ||
+    url.pathname.includes('vite') ||
+    url.pathname.includes('@vite') ||
+    url.pathname.includes('@react-refresh')
+  ) {
     return;
   }
 
@@ -51,7 +69,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.ok && !response.redirected) {
             const responseClone = response.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, responseClone);
@@ -77,51 +95,57 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Handle Navigation Requests (HTML App Shell)
-  const isNavigation = event.request.mode === 'navigate' || (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'));
-  if (isNavigation) {
+  // 2. Handle Navigation Requests (Standalone App Shell Launch)
+  if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', responseClone));
-          }
-          return networkResponse;
-        })
-        .catch(() => {
-          return caches.match('/index.html').then((cachedHtml) => {
-            if (cachedHtml) {
-              return cachedHtml;
-            }
-            return caches.match('/').then((cachedRoot) => {
-              return cachedRoot || new Response('<html><body><h1>تطبيق المعلم العربي المحترف</h1></body></html>', {
-                headers: { 'Content-Type': 'text/html; charset=utf-8' }
-              });
+      fetch(new Request(event.request.url, {
+        method: 'GET',
+        headers: event.request.headers,
+        credentials: 'same-origin',
+        redirect: 'follow'
+      }))
+        .then(async (networkResponse) => {
+          const cleanResponse = await toCleanResponse(networkResponse);
+          if (cleanResponse && cleanResponse.ok) {
+            const responseClone = cleanResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put('/', responseClone.clone());
+              cache.put('/index.html', responseClone);
             });
-          });
+          }
+          return cleanResponse;
+        })
+        .catch(async () => {
+          const cachedRoot = await caches.match('/');
+          if (cachedRoot) return cachedRoot;
+          const cachedHtml = await caches.match('/index.html');
+          if (cachedHtml) return cachedHtml;
+          return new Response(
+            '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>المعلم العربي</title></head><body><h1>تطبيق المعلم العربي</h1></body></html>',
+            { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
         })
     );
     return;
   }
 
-  // 3. Handle General Static Assets (Network First with Cache Fallback)
+  // 3. Handle Same-Origin Static Assets (Network First with Cache Fallback)
   event.respondWith(
     fetch(event.request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseClone = networkResponse.clone();
+      .then(async (networkResponse) => {
+        const cleanResponse = await toCleanResponse(networkResponse);
+        if (cleanResponse && cleanResponse.ok) {
+          const responseClone = cleanResponse.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
         }
-        return networkResponse;
+        return cleanResponse;
       })
-      .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          return new Response('', { status: 404, statusText: 'Not Found' });
-        });
+      .catch(async () => {
+        const cachedResponse = await caches.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+        return Response.error();
       })
   );
 });

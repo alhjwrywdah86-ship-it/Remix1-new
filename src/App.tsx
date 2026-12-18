@@ -287,12 +287,12 @@ export default function App() {
         <aside
           className={`bg-[#1A365D] text-white flex flex-col border-e border-[#C5A021]/30 flex-shrink-0 transition-all duration-300 ${
             mobileMenuOpen
-              ? "fixed inset-y-0 start-0 z-50 w-72 shadow-2xl overflow-y-auto"
+              ? "fixed inset-y-0 start-0 z-50 w-72 shadow-2xl overflow-y-auto overscroll-contain"
               : "hidden md:flex md:w-64"
           }`}
         >
           {/* Brand Header */}
-          <div className="p-5 border-b border-[#C5A021]/20 flex items-center justify-between bg-[#122846]">
+          <div className="p-5 border-b border-[#C5A021]/20 flex items-center justify-between bg-[#122846] flex-shrink-0">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-[#C5A021] rounded-lg flex items-center justify-center shadow-md shadow-[#122846]/50">
                 <Award className="w-6 h-6 text-[#1A365D]" />
@@ -316,8 +316,8 @@ export default function App() {
             )}
           </div>
 
-          {/* Sidebar Navigation - Role Aware */}
-          <nav className="flex-1 py-6 px-4 space-y-1.5 overflow-y-auto">
+          {/* Sidebar Navigation - Unified Continuous Scroll Flow */}
+          <nav className="py-6 px-4 space-y-1.5">
             <p className="text-[10px] font-mono text-white/40 px-3 pb-2 uppercase tracking-widest">
               {currentRole === "teacher"
                 ? (isAr ? "أدوات المعلم والمتابعة" : "Teacher Tools")
@@ -563,100 +563,98 @@ export default function App() {
                 </button>
               </>
             )}
-          </nav>
 
-          {/* SIDEBAR FOOTER - FULLY RESTORED (الصورة الأولى) */}
-          <div className="p-4 border-t border-white/10 bg-[#122846]/80 space-y-2.5">
-            {/* الاشتراكات والترقية */}
-            <button
-              onClick={() => {
-                setShowSubscriptionModal(true);
-                setMobileMenuOpen(false);
-              }}
-              className="w-full flex items-center justify-between p-2.5 bg-[#1A365D] hover:bg-[#C5A021]/20 border border-[#C5A021]/40 rounded-xl text-xs font-mono text-[#C5A021] font-bold transition-all cursor-pointer"
-            >
-              <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-400" />
-                <span>{isAr ? "الاشتراكات والترقية" : "Subscriptions & Upgrades"}</span>
-              </div>
-              <span className="text-[10px] bg-[#C5A021] text-[#1A365D] px-2 py-0.5 rounded-full font-bold">
-                {isAr ? "معلم محترف" : "Pro"}
-              </span>
-            </button>
-
-            {/* النسخ الاحتياطي للأرقام */}
-            <button
-              onClick={() => {
-                setShowBackupModal(true);
-                setMobileMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <HardDrive className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-              <span>{isAr ? "النسخ الاحتياطي للأرقام" : "Data Backup"}</span>
-            </button>
-
-            {/* الشروط والخصوصية */}
-            <button
-              onClick={() => {
-                setShowLegalModal(true);
-                setLegalTab("privacy");
-                setMobileMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <Shield className="w-4 h-4 text-blue-400 flex-shrink-0" />
-              <span>{isAr ? "الشروط والخصوصية" : "Privacy & Terms"}</span>
-            </button>
-
-            {/* الصفحة التعريفية */}
-            <button
-              onClick={() => {
-                setShowLanding(true);
-                setMobileMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
-            >
-              <Home className="w-4 h-4 text-purple-400 flex-shrink-0" />
-              <span>{isAr ? "الصفحة التعريفية" : "Landing Page"}</span>
-            </button>
-
-            {/* المؤسس والرؤية */}
-            <div className="pt-2 border-t border-white/10 space-y-1">
-              <p className="text-[10px] font-mono text-slate-400 px-1 uppercase tracking-wider">
-                {isAr ? "المؤسس والرؤية" : "Founder & Vision"}
-              </p>
-
+            {/* Merged Lower Navigation & Brand Card in Same Continuous Scroll Flow */}
+            <div className="pt-4 mt-4 border-t border-white/10 space-y-2.5 pb-6">
+              {/* الاشتراكات والترقية */}
               <button
                 onClick={() => {
-                  navigateToTab("about");
+                  setShowSubscriptionModal(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center justify-between p-2.5 bg-[#122846] hover:bg-[#C5A021]/20 border border-[#C5A021]/40 rounded-xl text-xs font-mono text-[#C5A021] font-bold transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-amber-400" />
+                  <span>{isAr ? "الاشتراكات والترقية" : "Subscriptions & Upgrades"}</span>
+                </div>
+                <span className="text-[10px] bg-[#C5A021] text-[#1A365D] px-2 py-0.5 rounded-full font-bold">
+                  {isAr ? "معلم محترف" : "Pro"}
+                </span>
+              </button>
+
+              {/* النسخ الاحتياطي للأرقام */}
+              <button
+                onClick={() => {
+                  setShowBackupModal(true);
+                  setMobileMenuOpen(false);
                 }}
                 className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
               >
-                <Info className="w-4 h-4 text-amber-300 flex-shrink-0" />
-                <span>{isAr ? "فلسفة وضاح الزليل" : "Waddah's Philosophy"}</span>
+                <HardDrive className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                <span>{isAr ? "النسخ الاحتياطي للأرقام" : "Data Backup"}</span>
               </button>
-            </div>
 
-            {/* بطاقة وضاح الزليل والنشر الرقمي */}
-            <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-amber-300">
-                  {isAr ? "أ. وضاح الزليل" : "Waddah Al-Zulail"}
-                </span>
-                <span className="text-[10px] text-slate-400 font-mono">
-                  {isAr ? "وضاح للنشر الرقمي" : "Waddah Digital Publishing"}
-                </span>
-              </div>
-              <div className="w-9 h-9 rounded-full bg-slate-800 border-2 border-[#C5A021] flex items-center justify-center overflow-hidden">
-                <WaddahAvatarSymbol className="w-full h-full object-cover" />
-              </div>
-            </div>
+              {/* الشروط والخصوصية */}
+              <button
+                onClick={() => {
+                  setShowLegalModal(true);
+                  setLegalTab("privacy");
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <Shield className="w-4 h-4 text-blue-400 flex-shrink-0" />
+                <span>{isAr ? "الشروط والخصوصية" : "Privacy & Terms"}</span>
+              </button>
 
-            <p className="text-[9px] text-slate-400 text-center font-mono italic pt-1">
-              {isAr ? "العودة للحضور الملموس والواقعية في التربية والتدريس" : "Realism in modern education"}
-            </p>
-          </div>
+              {/* الصفحة التعريفية */}
+              <button
+                onClick={() => {
+                  setShowLanding(true);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <Home className="w-4 h-4 text-purple-400 flex-shrink-0" />
+                <span>{isAr ? "الصفحة التعريفية" : "Landing Page"}</span>
+              </button>
+
+              {/* المؤسس والرؤية */}
+              <div className="pt-2 border-t border-white/10 space-y-1">
+                <p className="text-[10px] font-mono text-slate-400 px-1 uppercase tracking-wider">
+                  {isAr ? "المؤسس والرؤية" : "Founder & Vision"}
+                </p>
+
+                <button
+                  onClick={() => {
+                    navigateToTab("about");
+                  }}
+                  className="w-full flex items-center gap-3 p-2 text-xs font-mono text-slate-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <Info className="w-4 h-4 text-amber-300 flex-shrink-0" />
+                  <span>{isAr ? "فلسفة وضاح الزليل" : "Waddah's Philosophy"}</span>
+                </button>
+              </div>
+
+              {/* بطاقة وضاح الزليل والنشر الرقمي */}
+              <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-amber-300">
+                    {isAr ? "أ. وضاح الزليل" : "Waddah Al-Zulail"}
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {isAr ? "وضاح للنشر الرقمي" : "Waddah Digital Publishing"}
+                  </span>
+                </div>
+                <WaddahAvatarSymbol className="w-9 h-9 flex-shrink-0" borderColor="border-[#C5A021]" />
+              </div>
+
+              <p className="text-[9px] text-slate-400 text-center font-mono italic pt-1">
+                {isAr ? "العودة للحضور الملموس والواقعية في التربية والتدريس" : "Realism in modern education"}
+              </p>
+            </div>
+          </nav>
         </aside>
 
         {/* 2. MAIN CONTENT AREA */}

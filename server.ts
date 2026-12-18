@@ -157,7 +157,7 @@ const handleGeminiError = (error: any, res: express.Response) => {
 app.get("/favicon.ico", (req, res) => {
   res.setHeader("Content-Type", "image/png");
   res.setHeader("Cache-Control", "public, max-age=86400");
-  const iconPath = path.join(process.cwd(), "public", "pwa-192x192.png");
+  const iconPath = path.join(process.cwd(), "public", "icon-192.png");
   if (fs.existsSync(iconPath)) {
     return res.sendFile(iconPath);
   }
@@ -219,7 +219,7 @@ app.get("/sw.js", (req, res) => {
 
 app.get("/manifest.json", (req, res) => {
   res.setHeader("Content-Type", "application/json; charset=UTF-8");
-  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("Cache-Control", "no-cache, must-revalidate");
   const manifestPath = path.join(process.cwd(), "public", "manifest.json");
   if (fs.existsSync(manifestPath)) {
     return res.sendFile(manifestPath);
