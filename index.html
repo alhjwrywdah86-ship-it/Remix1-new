@@ -4,19 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>المعلم العربي المحترف | مساعد المعلم بالذكاء الاصطناعي</title>
-    
+
     <!-- Primary SEO Metadata -->
     <meta name="description" content="تطبيق المعلم العربي المحترف يساعد المعلمين في إعداد الدروس، إنشاء الاختبارات، تلخيص المحتوى التعليمي، وتطوير العملية التعليمية باستخدام الذكاء الاصطناعي." />
     <meta name="keywords" content="المعلم العربي المحترف, تحضير الدروس, المنهج اليمني, المناهج العربية, ذكاء اصطناعي تعليمي, بنك الأسئلة, عروض تقديمية PPTX, وضاح أحمد حسن الزليل, EdTech SaaS" />
     <meta name="author" content="وضاح أحمد حسن الزليل - Waddah Ahmed Hassan Al-Zulil" />
-    
+
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://remix2-production.up.railway.app/" />
     <link rel="canonical" href="https://remix2-production.up.railway.app/" />
     <meta property="og:title" content="المعلم العربي المحترف | مساعد المعلم بالذكاء الاصطناعي" />
     <meta property="og:description" content="منصة تعليمية متكاملة لتمكين المعلمين والطلاب والإدارة بالذكاء الاصطناعي - وضاح للنشر الرقمي" />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image" content="%BASE_URL%og-image.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -25,14 +25,14 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="المعلم العربي المحترف | مساعد المعلم بالذكاء الاصطناعي" />
     <meta name="twitter:description" content="منصة تعليمية متكاملة لتمكين المعلمين والطلاب والإدارة بالذكاء الاصطناعي - وضاح للنشر الرقمي" />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="%BASE_URL%og-image.png" />
 
     <!-- Performance & Preconnect Optimizations -->
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="%BASE_URL%icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="%BASE_URL%icon-512.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="%BASE_URL%icon-192.png" />
 
     <!-- PWA & Mobile Optimization Meta Tags -->
     <meta name="theme-color" content="#122846" />
@@ -40,25 +40,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="المعلم العربي" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="manifest" href="%BASE_URL%manifest.json" />
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
-            .then(function(reg) {
-              reg.update();
-              console.log('[PWA] Service Worker registered successfully with scope:', reg.scope);
-            })
-            .catch(function(err) {
-              console.error('[PWA] Service Worker registration failed:', err);
-            });
-        });
-      }
-    </script>
   </body>
 </html>
-

@@ -1,137 +1,85 @@
-const CACHE_NAME = 'almualim-alarabi-v12';
-const STATIC_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.json',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/apple-touch-icon.png'
-];
+const CACHE_NAME = 'almualim-alarabi-v13';
+// يُحسب من نطاق التسجيل: /Remix1-new/ على GitHub Pages أو / في أي استضافة أخرى
+const BASE = new URL(self.registration.scope).pathname;
+const STATIC_ASSETS = ['', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map((p) => BASE + p);
 
-// Clean any redirected response so standalone PWA navigation never fails with ERR_FAILED
 async function toCleanResponse(response) {
-  if (!response || !response.redirected) {
-    return response;
-  }
+  if (!response || !response.redirected) return response;
   const body = await response.arrayBuffer();
-  const cleanHeaders = new Headers(response.headers);
-  cleanHeaders.delete('content-encoding');
-  cleanHeaders.delete('content-length');
-  cleanHeaders.delete('content-security-policy');
-  return new Response(body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: cleanHeaders
-  });
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  headers.delete('content-security-policy');
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
-// Install Event
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('[SW] Pre-caching warning:', err);
-      });
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => Promise.all(STATIC_ASSETS.map((u) => cache.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 
-// Activate Event (Purge all stale cache layers that may hold broken launch artifacts)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-// Fetch Event
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') {
-    return;
-  }
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
 
-  const url = new URL(event.request.url);
-
-  // Only handle same-origin HTTP(S) requests; skip Vite HMR and third-party origins
   if (
     !url.protocol.startsWith('http') ||
     url.origin !== self.location.origin ||
-    url.pathname.includes('vite') ||
-    url.pathname.includes('@vite') ||
-    url.pathname.includes('@react-refresh')
-  ) {
-    return;
-  }
+    !url.pathname.startsWith(BASE) ||
+    url.pathname.includes('/@vite') ||
+    url.pathname.includes('/@react-refresh') ||
+    url.pathname.includes('/node_modules/')
+  ) return;
 
-  // 1. Handle API Requests (Network First, Cache Fallback if offline)
-  if (url.pathname.startsWith('/api/')) {
+  // طلبات الـ API على نفس النطاق: الشبكة أولاً
+  if (url.pathname.startsWith(BASE + 'api/')) {
     event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response && response.ok && !response.redirected) {
-            const responseClone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, responseClone);
-            });
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
           }
-          return response;
+          return res;
         })
-        .catch(() => {
-          return caches.match(event.request).then((cachedResponse) => {
-            if (cachedResponse) {
-              return cachedResponse;
-            }
-            return new Response(
-              JSON.stringify({
-                offline: true,
-                message: 'أنت في وضع عدم الاتصال بالإنترنت (Offline Mode). يتم عرض البيانات المحفوظة مؤقتاً.'
-              }),
-              { headers: { 'Content-Type': 'application/json' } }
-            );
-          });
+        .catch(async () => {
+          const cached = await caches.match(req);
+          return cached || new Response(
+            JSON.stringify({ offline: true, message: 'أنت في وضع عدم الاتصال بالإنترنت (Offline Mode). يتم عرض البيانات المحفوظة مؤقتاً.' }),
+            { headers: { 'Content-Type': 'application/json' } }
+          );
         })
     );
     return;
   }
 
-  // 2. Handle Navigation Requests (Standalone App Shell Launch)
-  if (event.request.mode === 'navigate') {
+  // التنقّل (فتح التطبيق)
+  if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(new Request(event.request.url, {
-        method: 'GET',
-        headers: event.request.headers,
-        credentials: 'same-origin',
-        redirect: 'follow'
-      }))
-        .then(async (networkResponse) => {
-          const cleanResponse = await toCleanResponse(networkResponse);
-          if (cleanResponse && cleanResponse.ok) {
-            const responseCloneForRoot = cleanResponse.clone();
-            const responseCloneForHtml = cleanResponse.clone();
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) =>
-                Promise.all([
-                  cache.put('/', responseCloneForRoot),
-                  cache.put('/index.html', responseCloneForHtml)
-                ])
-              )
-            );
+      fetch(req.url, { credentials: 'same-origin', redirect: 'follow' })
+        .then(async (res) => {
+          const clean = await toCleanResponse(res);
+          if (clean && clean.ok) {
+            const copy = clean.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(BASE, copy)));
           }
-          return cleanResponse;
+          return clean;
         })
         .catch(async () => {
-          const cachedRoot = await caches.match('/');
-          if (cachedRoot) return cachedRoot;
-          const cachedHtml = await caches.match('/index.html');
-          if (cachedHtml) return cachedHtml;
-          return new Response(
+          const cached = await caches.match(BASE);
+          return cached || new Response(
             '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>المعلم العربي</title></head><body><h1>تطبيق المعلم العربي</h1></body></html>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
           );
@@ -140,27 +88,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Handle Same-Origin Static Assets (Network First with Cache Fallback)
+  // الملفات الثابتة: الشبكة أولاً ثم الكاش
   event.respondWith(
-    fetch(event.request)
-      .then(async (networkResponse) => {
-        const cleanResponse = await toCleanResponse(networkResponse);
-        if (cleanResponse && cleanResponse.ok) {
-          const responseClone = cleanResponse.clone();
-          event.waitUntil(
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone))
-          );
+    fetch(req)
+      .then(async (res) => {
+        const clean = await toCleanResponse(res);
+        if (clean && clean.ok) {
+          const copy = clean.clone();
+          event.waitUntil(caches.open(CACHE_NAME).then((c) => c.put(req, copy)));
         }
-        return cleanResponse;
+        return clean;
       })
       .catch(async () => {
-        const cachedResponse =
-          (await caches.match(event.request)) ||
-          (await caches.match(event.request, { ignoreSearch: true }));
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-        return new Response('', { status: 503, statusText: 'Offline' });
+        const cached = (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true }));
+        return cached || new Response('', { status: 503, statusText: 'Offline' });
       })
   );
 });

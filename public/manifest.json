@@ -1,49 +1,26 @@
 {
-  "id": "/",
+  "id": "./",
   "short_name": "المعلم العربي",
   "name": "المعلم العربي",
   "description": "منصة تعليمية ذكية متكاملة تجمع المعلم، الطالب، ولي الأمر، والإدارة التعليمية مع دعم الذكاء الاصطناعي.",
   "icons": [
-    {
-      "src": "/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "start_url": "/",
-  "scope": "/",
-  "background_color": "#ffffff",
-  "theme_color": "#0f172a",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#122846",
+  "theme_color": "#122846",
   "display": "standalone",
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "ar",
   "categories": ["education", "productivity"],
   "shortcuts": [
-    {
-      "name": "مساحة الطالب",
-      "short_name": "الطالب",
-      "description": "الانتقال المباشر لبوابة الطالب",
-      "url": "/?tab=student_portal"
-    },
-    {
-      "name": "بوابة ولي الأمر",
-      "short_name": "ولي الأمر",
-      "description": "متابعة نتائج الأبناء",
-      "url": "/?tab=parent_portal"
-    },
-    {
-      "name": "تحضير الدروس",
-      "short_name": "التحضير",
-      "description": "إنشاء تحضير جديد بالذكاء الاصطناعي",
-      "url": "/?tab=planner"
-    }
+    { "name": "مساحة الطالب", "short_name": "الطالب", "description": "الانتقال المباشر لبوابة الطالب", "url": "./?tab=student_portal" },
+    { "name": "بوابة ولي الأمر", "short_name": "ولي الأمر", "description": "متابعة نتائج الأبناء", "url": "./?tab=parent_portal" },
+    { "name": "تحضير الدروس", "short_name": "التحضير", "description": "إنشاء تحضير جديد بالذكاء الاصطناعي", "url": "./?tab=planner" }
   ]
 }
