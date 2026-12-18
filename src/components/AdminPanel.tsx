@@ -68,10 +68,17 @@ export default function AdminPanel({ lang }: AdminPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/curriculum/books");
-      if (!response.ok) throw new Error("Failed to load curriculum books.");
-      const data = await response.json();
-      setBooks(data);
+      let data: any[] = [];
+      try {
+        const response = await fetch("/api/curriculum/books");
+        if (!response.ok) throw new Error("api unavailable");
+        data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error("empty");
+      } catch {
+        const { getLocalBookList } = await import("../services/localBooks");
+        data = await getLocalBookList();
+      }
+      setBooks(data as any);
     } catch (err: any) {
       console.error(err);
       setError(isAr ? "فشل تحميل قائمة الكتب المنهجية." : "Failed to load curriculum books.");

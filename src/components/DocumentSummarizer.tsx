@@ -239,11 +239,17 @@ export default function DocumentSummarizer({ lang }: DocumentSummarizerProps) {
   // Fetch uploaded books from backend
   const fetchBooks = async () => {
     try {
-      const res = await fetch("/api/curriculum/books");
-      if (res.ok) {
-        const data = await res.json();
-        setBooks(data);
+      let data: any[] = [];
+      try {
+        const res = await fetch("/api/curriculum/books");
+        if (!res.ok) throw new Error("api unavailable");
+        data = await res.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error("empty");
+      } catch {
+        const { getLocalBookList } = await import("../services/localBooks");
+        data = await getLocalBookList();
       }
+      setBooks(data as any);
     } catch (err) {
       console.error("Failed to fetch curriculum books:", err);
     }

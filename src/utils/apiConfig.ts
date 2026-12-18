@@ -31,6 +31,11 @@ export function getApiUrl(url: string): string {
     return url;
   }
 
+  // وجّه مسارات الـ API فقط، واترك الملفات الثابتة كما هي
+  if (!url.startsWith('/api/') && !url.startsWith('api/')) {
+    return url;
+  }
+
   const baseUrl = getBaseApiUrl();
   if (baseUrl) {
     const cleanPath = url.startsWith('/') ? url : `/${url}`;

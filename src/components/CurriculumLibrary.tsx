@@ -80,10 +80,17 @@ export default function CurriculumLibrary({ lang, onNavigateToTool }: Curriculum
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch("/api/curriculum/books");
-      if (!response.ok) throw new Error("فشل تحميل قائمة الكتب المنهجية.");
-      const data = await response.json();
-      setBooks(data);
+      let data: any[] = [];
+      try {
+        const response = await fetch("/api/curriculum/books");
+        if (!response.ok) throw new Error("api unavailable");
+        data = await response.json();
+        if (!Array.isArray(data) || data.length === 0) throw new Error("empty");
+      } catch {
+        const { getLocalBookList } = await import("../services/localBooks");
+        data = await getLocalBookList();
+      }
+      setBooks(data as any);
     } catch (err: any) {
       console.error(err);
       setError(isAr ? "تعذر جلب الكتب المنهجية من قاعدة البيانات." : "Failed to load curriculum books.");
@@ -97,16 +104,22 @@ export default function CurriculumLibrary({ lang, onNavigateToTool }: Curriculum
     setLoadingBookText(true);
     setBookFullText(null);
     try {
-      const response = await fetch("/api/curriculum/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookId: book.id,
-          query: "اعرض لي نصوص هذا الكتاب والفصول كاملة بالتفصيل"
-        })
-      });
-      const data = await response.json();
-      setBookFullText(data.answer || "لا يتوفر نص كامل لهذا الكتاب حالياً.");
+      const { getLocalBook } = await import("../services/localBooks");
+      const local = await getLocalBook(book.id);
+      if (local && local.text) {
+        setBookFullText(local.text);
+      } else {
+        const response = await fetch("/api/curriculum/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bookId: book.id,
+            query: "اعرض لي نصوص هذا الكتاب والفصول كاملة بالتفصيل"
+          })
+        });
+        const data = await response.json();
+        setBookFullText(data.answer || "لا يتوفر نص كامل لهذا الكتاب حالياً.");
+      }
     } catch (err) {
       console.error(err);
       setBookFullText("تعذر تحميل التفاصيل الكاملة للكتاب.");
