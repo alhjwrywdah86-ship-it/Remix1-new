@@ -1,5 +1,7 @@
 const CACHE_NAME = 'almualim-alarabi-v12';
 const STATIC_ASSETS = [
+  '/',
+  '/index.html',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
@@ -12,10 +14,14 @@ async function toCleanResponse(response) {
     return response;
   }
   const body = await response.arrayBuffer();
+  const cleanHeaders = new Headers(response.headers);
+  cleanHeaders.delete('content-encoding');
+  cleanHeaders.delete('content-length');
+  cleanHeaders.delete('content-security-policy');
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers
+    headers: cleanHeaders
   });
 }
 
@@ -107,11 +113,16 @@ self.addEventListener('fetch', (event) => {
         .then(async (networkResponse) => {
           const cleanResponse = await toCleanResponse(networkResponse);
           if (cleanResponse && cleanResponse.ok) {
-            const responseClone = cleanResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put('/', responseClone.clone());
-              cache.put('/index.html', responseClone);
-            });
+            const responseCloneForRoot = cleanResponse.clone();
+            const responseCloneForHtml = cleanResponse.clone();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) =>
+                Promise.all([
+                  cache.put('/', responseCloneForRoot),
+                  cache.put('/index.html', responseCloneForHtml)
+                ])
+              )
+            );
           }
           return cleanResponse;
         })
@@ -136,16 +147,20 @@ self.addEventListener('fetch', (event) => {
         const cleanResponse = await toCleanResponse(networkResponse);
         if (cleanResponse && cleanResponse.ok) {
           const responseClone = cleanResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone))
+          );
         }
         return cleanResponse;
       })
       .catch(async () => {
-        const cachedResponse = await caches.match(event.request);
+        const cachedResponse =
+          (await caches.match(event.request)) ||
+          (await caches.match(event.request, { ignoreSearch: true }));
         if (cachedResponse) {
           return cachedResponse;
         }
-        return Response.error();
+        return new Response('', { status: 503, statusText: 'Offline' });
       })
   );
 });
