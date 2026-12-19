@@ -1,23 +1,90 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { OnlineQuiz, StudentQuizSubmission, UserRole } from "../types";
 import {
   FileCheck2,
   Clock,
-  CheckCircle2,
-  XCircle,
   Award,
   Send,
   Sparkles,
   HelpCircle,
   Play,
-  RotateCcw,
-  Check
+  Check,
+  Plus,
+  Download,
+  Upload
 } from "lucide-react";
 
 interface StudentQuizPortalProps {
   isAr: boolean;
   userRole: UserRole;
   studentName?: string;
+}
+
+const QUIZZES_KEY = "pro_teacher_quizzes_v1";
+const SUBMISSIONS_KEY = "pro_teacher_quiz_submissions_v1";
+
+const DEFAULT_QUIZZES: OnlineQuiz[] = [
+  {
+    id: "quiz_demo_ar_9",
+    title: "اختبار تجريبي: النحو والبلاغة (الفصل الأول)",
+    grade: "الصف التاسع الأساسي",
+    subject: "اللغة العربية",
+    classroomName: "الصف التاسع - شعبة (أ)",
+    durationMinutes: 15,
+    questions: [
+      {
+        questionText: "إعراب كلمة (العلمُ) في جملة: «العلمُ نورٌ» هو:",
+        type: "mcq",
+        options: ["مبتدأ مرفوع وعلامة رفعه الضمة", "خبر مرفوع", "فاعل مرفوع", "مفعول به منصوب"],
+        correctAnswer: "مبتدأ مرفوع وعلامة رفعه الضمة",
+        points: 2,
+      },
+      {
+        questionText: "الجملة «الكتابُ خيرُ جليسٍ» تتضمن تشبيهاً بليغاً.",
+        type: "true_false",
+        correctAnswer: "صحيح",
+        points: 2,
+      },
+      {
+        questionText: "اذكر فائدة واحدة للغة العربية الفصحى في التعبير الأدبي.",
+        type: "essay",
+        points: 6,
+      },
+    ],
+  } as unknown as OnlineQuiz,
+];
+
+function readQuizzes(): OnlineQuiz[] {
+  try {
+    const raw = localStorage.getItem(QUIZZES_KEY);
+    if (!raw) {
+      localStorage.setItem(QUIZZES_KEY, JSON.stringify(DEFAULT_QUIZZES));
+      return DEFAULT_QUIZZES;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : DEFAULT_QUIZZES;
+  } catch {
+    return DEFAULT_QUIZZES;
+  }
+}
+
+function writeQuizzes(list: OnlineQuiz[]) {
+  try {
+    localStorage.setItem(QUIZZES_KEY, JSON.stringify(list));
+  } catch (err) {
+    console.error("Failed saving quizzes locally:", err);
+  }
+}
+
+function saveSubmissionLocally(sub: StudentQuizSubmission) {
+  try {
+    const raw = localStorage.getItem(SUBMISSIONS_KEY);
+    const list: StudentQuizSubmission[] = raw ? JSON.parse(raw) : [];
+    const next = Array.isArray(list) ? [sub, ...list] : [sub];
+    localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(next));
+  } catch (err) {
+    console.error("Failed saving submission locally:", err);
+  }
 }
 
 export default function StudentQuizPortal({
@@ -31,19 +98,21 @@ export default function StudentQuizPortal({
   const [submissionResult, setSubmissionResult] = useState<StudentQuizSubmission | null>(null);
   const [timeLeft, setTimeLeft] = useState<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submissionsList, setSubmissionsList] = useState<StudentQuizSubmission[]>([]);
 
-  const loadQuizzes = () => {
-    fetch("/api/quizzes")
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) setQuizzes(data);
-      })
-      .catch((err) => console.error("Error loading quizzes:", err));
-  };
+  // Quick local quiz creator modal state
+  const [showCreateQuiz, setShowCreateQuiz] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newGrade, setNewGrade] = useState("الصف التاسع الأساسي");
+  const [newClassName, setNewClassName] = useState("الصف التاسع - شعبة (أ)");
+  const [newQuestionText, setNewQuestionText] = useState("");
+  const [newOptionA, setNewOptionA] = useState("");
+  const [newOptionB, setNewOptionB] = useState("");
+  const [newCorrectOption, setNewCorrectOption] = useState<"A" | "B">("A");
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadQuizzes();
+    setQuizzes(readQuizzes());
   }, []);
 
   // Timer Countdown Effect
@@ -68,34 +137,67 @@ export default function StudentQuizPortal({
     setActiveQuiz(quiz);
     setUserAnswers({});
     setSubmissionResult(null);
-    setTimeLeft(quiz.durationMinutes * 60);
+    setTimeLeft((quiz.durationMinutes || 10) * 60);
   };
 
   const handleSubmitQuiz = () => {
     if (!activeQuiz || isSubmitting) return;
     setIsSubmitting(true);
 
-    fetch("/api/quizzes/submit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        quizId: activeQuiz.id,
-        studentId: "st-1",
-        studentName,
-        answers: userAnswers,
-      }),
-    })
-      .then((res) => res.json())
-      .then((resData) => {
-        setIsSubmitting(false);
-        if (resData.success) {
-          setSubmissionResult(resData.submission);
+    let score = 0;
+    let totalPoints = 0;
+    let autoGradedCount = 0;
+    let correctAutoCount = 0;
+
+    (activeQuiz.questions || []).forEach((q: any, idx: number) => {
+      const pts = Number(q.points) || 1;
+      totalPoints += pts;
+      const ans = (userAnswers[idx] || "").trim();
+
+      if (q.type === "mcq" || q.type === "true_false") {
+        autoGradedCount += 1;
+        if (q.correctAnswer && ans === String(q.correctAnswer).trim()) {
+          score += pts;
+          correctAutoCount += 1;
         }
-      })
-      .catch((err) => {
-        setIsSubmitting(false);
-        alert("فشل تسليم الاختبار");
-      });
+      } else if (ans.length > 0) {
+        // منح درجة مبدئية للأسئلة المقالية لحين مراجعة المعلم
+        score += Math.round(pts * 0.7);
+      }
+    });
+
+    const percentage = totalPoints > 0 ? Math.round((score / totalPoints) * 100) : 0;
+    const feedback =
+      percentage >= 85
+        ? isAr
+          ? "أداء ممتاز ومشرّف! إجاباتك تعكس فهماً عميقاً للمادة."
+          : "Excellent performance!"
+        : percentage >= 60
+        ? isAr
+          ? "أداء جيد، ويُستحسن مراجعة بعض النقاط لتعزيز الدرجة."
+          : "Good job, review key topics to improve."
+        : isAr
+        ? "تحتاج إلى خطة مراجعة داعمة؛ تواصل مع معلمك لتحديد نقاط الضعف."
+        : "Needs remedial review with your teacher.";
+
+    const submission: StudentQuizSubmission = {
+      id: `sub_${Date.now()}`,
+      quizId: activeQuiz.id,
+      studentId: "st-local",
+      studentName,
+      score,
+      totalPoints,
+      percentage,
+      teacherFeedback:
+        autoGradedCount > 0
+          ? `${feedback} (${isAr ? "تم تصحيح" : "Auto-graded"} ${correctAutoCount}/${autoGradedCount} ${isAr ? "موضوعياً" : "objective items"})`
+          : feedback,
+      submittedAt: new Date().toISOString(),
+    } as StudentQuizSubmission;
+
+    saveSubmissionLocally(submission);
+    setSubmissionResult(submission);
+    setIsSubmitting(false);
   };
 
   const handleSelectOption = (qIdx: number, option: string) => {
@@ -103,6 +205,73 @@ export default function StudentQuizPortal({
       ...prev,
       [qIdx]: option,
     }));
+  };
+
+  const handleCreateQuickQuiz = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim() || !newQuestionText.trim() || !newOptionA.trim() || !newOptionB.trim()) {
+      return;
+    }
+
+    const correctAnswer = newCorrectOption === "A" ? newOptionA.trim() : newOptionB.trim();
+    const quiz: OnlineQuiz = {
+      id: `quiz_${Date.now()}`,
+      title: newTitle.trim(),
+      grade: newGrade,
+      subject: "اللغة العربية",
+      classroomName: newClassName.trim() || "الفصل الدراسي",
+      durationMinutes: 10,
+      questions: [
+        {
+          questionText: newQuestionText.trim(),
+          type: "mcq",
+          options: [newOptionA.trim(), newOptionB.trim()],
+          correctAnswer,
+          points: 5,
+        },
+      ],
+    } as unknown as OnlineQuiz;
+
+    const updated = [quiz, ...readQuizzes()];
+    writeQuizzes(updated);
+    setQuizzes(updated);
+    setShowCreateQuiz(false);
+    setNewTitle("");
+    setNewQuestionText("");
+    setNewOptionA("");
+    setNewOptionB("");
+  };
+
+  const handleExportQuizzes = () => {
+    const data = readQuizzes();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `quizzes-backup-${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportQuizzes = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "[]"));
+        if (!Array.isArray(parsed)) {
+          alert(isAr ? "صيغة ملف الاختبارات غير صالحة" : "Invalid quizzes JSON");
+          return;
+        }
+        writeQuizzes(parsed);
+        setQuizzes(parsed);
+      } catch {
+        alert(isAr ? "تعذر قراءة ملف JSON" : "Failed to read JSON");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
   };
 
   const formatTime = (seconds: number) => {
@@ -125,19 +294,57 @@ export default function StudentQuizPortal({
             </h2>
             <p className="text-xs text-slate-300 mt-1">
               {isAr
-                ? "حل الاختبارات المحددة بزمن، التصحيح الفوري التلقائي، وعرض النتيجة والتقييم الوجداني"
-                : "Take timed online quizzes with automated instant scoring & feedback"}
+                ? "وضع التخزين المحلي مفعل: حل الاختبارات، التصحيح الفوري، وحفظ النتائج على الجهاز"
+                : "Local storage active: timed quizzes, instant grading & saved results"}
             </p>
           </div>
         </div>
 
-        {activeQuiz && !submissionResult && (
-          <div className="bg-[#122846] px-4 py-2 rounded-xl border border-amber-400 flex items-center gap-2 font-mono text-amber-300 font-bold text-sm">
-            <Clock className="w-4 h-4 text-amber-400 animate-pulse" />
-            <span>{isAr ? "الوقت المتبقي:" : "Time Left:"}</span>
-            <span>{formatTime(timeLeft)}</span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {!activeQuiz && !submissionResult && userRole === "teacher" && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCreateQuiz(true)}
+                className="px-3 py-2 rounded-lg text-xs font-bold text-[#1A365D] bg-[#C5A021] hover:bg-amber-400 flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{isAr ? "إضافة اختبار سريع" : "Add Quiz"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportQuizzes}
+                className="px-3 py-2 rounded-lg text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/20 flex items-center gap-1 cursor-pointer"
+              >
+                <Download className="w-4 h-4 text-[#C5A021]" />
+                <span>{isAr ? "تصدير" : "Export"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="px-3 py-2 rounded-lg text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/20 flex items-center gap-1 cursor-pointer"
+              >
+                <Upload className="w-4 h-4 text-emerald-300" />
+                <span>{isAr ? "استيراد" : "Import"}</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json"
+                onChange={handleImportQuizzes}
+                className="hidden"
+              />
+            </>
+          )}
+
+          {activeQuiz && !submissionResult && (
+            <div className="bg-[#122846] px-4 py-2 rounded-xl border border-amber-400 flex items-center gap-2 font-mono text-amber-300 font-bold text-sm">
+              <Clock className="w-4 h-4 text-amber-400 animate-pulse" />
+              <span>{isAr ? "الوقت المتبقي:" : "Time Left:"}</span>
+              <span>{formatTime(timeLeft)}</span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Mode 1: Quiz In-Progress Screen */}
@@ -160,9 +367,8 @@ export default function StudentQuizPortal({
             </div>
           </div>
 
-          {/* Questions List */}
           <div className="space-y-6">
-            {activeQuiz.questions.map((q, idx) => {
+            {activeQuiz.questions.map((q: any, idx: number) => {
               const selectedAns = userAnswers[idx];
               return (
                 <div
@@ -178,10 +384,9 @@ export default function StudentQuizPortal({
                     </p>
                   </div>
 
-                  {/* MCQ Options */}
                   {q.type === "mcq" && q.options && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                      {q.options.map((opt, oIdx) => (
+                      {q.options.map((opt: string, oIdx: number) => (
                         <button
                           key={oIdx}
                           type="button"
@@ -199,7 +404,6 @@ export default function StudentQuizPortal({
                     </div>
                   )}
 
-                  {/* True / False Options */}
                   {q.type === "true_false" && (
                     <div className="flex items-center gap-3 pt-2">
                       {["صحيح", "خطأ"].map((opt) => (
@@ -220,7 +424,6 @@ export default function StudentQuizPortal({
                     </div>
                   )}
 
-                  {/* Essay or Short Answer */}
                   {q.type === "essay" && (
                     <div className="pt-2">
                       <textarea
@@ -266,10 +469,11 @@ export default function StudentQuizPortal({
 
           <div className="space-y-2">
             <h3 className="text-xl font-bold font-serif text-[#1A365D]">
-              {isAr ? "تم تسليم الاختبار وتصحيحه بنجاح!" : "Quiz Submitted Successfully!"}
+              {isAr ? "تم تسليم الاختبار وتصحيحه محلياً!" : "Quiz Submitted & Graded Locally!"}
             </h3>
             <p className="text-xs text-slate-600 font-serif">
-              {isAr ? "النتيجة الإجمالية للطالب:" : "Student Score:"} <span className="font-bold text-[#1A365D]">{submissionResult.studentName}</span>
+              {isAr ? "النتيجة الإجمالية للطالب:" : "Student Score:"}{" "}
+              <span className="font-bold text-[#1A365D]">{submissionResult.studentName}</span>
             </p>
           </div>
 
@@ -285,7 +489,7 @@ export default function StudentQuizPortal({
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 text-start space-y-2">
             <h4 className="font-bold text-xs text-[#1A365D] flex items-center gap-1.5 font-serif">
               <Sparkles className="w-4 h-4 text-[#C5A021]" />
-              <span>{isAr ? "تقييم وتوجيه الذكاء الاصطناعي والمعلم:" : "Feedback:"}</span>
+              <span>{isAr ? "تقييم وتوجيه المعلم:" : "Feedback:"}</span>
             </h4>
             <p className="text-xs text-slate-700 leading-relaxed font-serif">
               {submissionResult.teacherFeedback}
@@ -344,7 +548,9 @@ export default function StudentQuizPortal({
                     </h4>
 
                     <p className="text-xs text-slate-600">
-                      {isAr ? "الفصل المستهدف:" : "Target Class:"} <span className="font-bold">{q.classroomName}</span> | {isAr ? "عدد الأسئلة:" : "Questions:"} {q.questions.length}
+                      {isAr ? "الفصل المستهدف:" : "Target Class:"}{" "}
+                      <span className="font-bold">{q.classroomName}</span> |{" "}
+                      {isAr ? "عدد الأسئلة:" : "Questions:"} {q.questions.length}
                     </p>
                   </div>
 
@@ -359,6 +565,90 @@ export default function StudentQuizPortal({
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Quick Local Quiz Modal */}
+      {showCreateQuiz && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="bg-white rounded-2xl border-2 border-[#C5A021] w-full max-w-md p-6 space-y-4">
+            <h3 className="font-bold text-base text-[#1A365D] font-serif border-b pb-2">
+              {isAr ? "إضافة اختبار إلكتروني محلي" : "Add Local Quiz"}
+            </h3>
+            <form onSubmit={handleCreateQuickQuiz} className="space-y-3 text-xs">
+              <input
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder={isAr ? "عنوان الاختبار" : "Quiz title"}
+                className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newGrade}
+                  onChange={(e) => setNewGrade(e.target.value)}
+                  className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+                />
+                <input
+                  type="text"
+                  value={newClassName}
+                  onChange={(e) => setNewClassName(e.target.value)}
+                  className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+                />
+              </div>
+              <textarea
+                rows={2}
+                required
+                value={newQuestionText}
+                onChange={(e) => setNewQuestionText(e.target.value)}
+                placeholder={isAr ? "نص السؤال" : "Question text"}
+                className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newOptionA}
+                  onChange={(e) => setNewOptionA(e.target.value)}
+                  placeholder={isAr ? "الخيار الأول" : "Option A"}
+                  className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+                />
+                <input
+                  type="text"
+                  required
+                  value={newOptionB}
+                  onChange={(e) => setNewOptionB(e.target.value)}
+                  placeholder={isAr ? "الخيار الثاني" : "Option B"}
+                  className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+                />
+              </div>
+              <select
+                value={newCorrectOption}
+                onChange={(e) => setNewCorrectOption(e.target.value as "A" | "B")}
+                className="w-full bg-[#F8FAFC] border p-2 rounded-lg"
+              >
+                <option value="A">{isAr ? "الإجابة الصحيحة: الخيار الأول" : "Correct: Option A"}</option>
+                <option value="B">{isAr ? "الإجابة الصحيحة: الخيار الثاني" : "Correct: Option B"}</option>
+              </select>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateQuiz(false)}
+                  className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600"
+                >
+                  {isAr ? "إلغاء" : "Cancel"}
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 rounded-lg bg-[#1A365D] text-white font-bold"
+                >
+                  {isAr ? "حفظ الاختبار" : "Save Quiz"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>
