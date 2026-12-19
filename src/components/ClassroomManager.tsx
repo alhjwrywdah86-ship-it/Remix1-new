@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { Classroom, Student, AttendanceEntry } from "../types";
+import React, { useState, useEffect, useRef } from "react";
+import { Classroom, Student } from "../types";
 import ParentMessagingModal from "./ParentMessagingModal";
 import {
   Users,
@@ -12,19 +12,47 @@ import {
   BookOpen,
   UserPlus,
   Save,
-  Check,
-  Search,
-  Sparkles,
-  ClipboardList,
-  MessageSquare
+  MessageSquare,
+  Download,
+  Upload
 } from "lucide-react";
 
 interface ClassroomManagerProps {
   isAr: boolean;
 }
 
+const STORAGE_KEY = "pro_teacher_classrooms_v1";
+
+type AttendanceStatus = "present" | "absent" | "late";
+
+interface StoredClassroom extends Classroom {
+  attendanceHistory?: Record<string, Record<string, AttendanceStatus>>;
+}
+
+function readLocalClassrooms(): StoredClassroom[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.error("Error reading classrooms from localStorage:", err);
+    return [];
+  }
+}
+
+function writeLocalClassrooms(data: StoredClassroom[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
+  } catch (err) {
+    console.error("Error saving classrooms to localStorage:", err);
+    return false;
+  }
+}
+
 export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
-  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [classrooms, setClassrooms] = useState<StoredClassroom[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<string>("");
   const [showAddClassModal, setShowAddClassModal] = useState(false);
   const [showAddStudentModal, setShowAddStudentModal] = useState(false);
@@ -50,124 +78,179 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
   const [attendanceDate, setAttendanceDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
-  const [attendanceEntries, setAttendanceEntries] = useState<Record<string, "present" | "absent" | "late">>({});
+  const [attendanceEntries, setAttendanceEntries] = useState<Record<string, AttendanceStatus>>({});
   const [saveMessage, setSaveMessage] = useState("");
 
-  const loadClassrooms = () => {
-    fetch("/api/classrooms")
-      .then((res) => res.json())
-      .then((data) => {
-        if (Array.isArray(data)) {
-          setClassrooms(data);
-          if (data.length > 0 && !selectedClassId) {
-            setSelectedClassId(data[0].id);
-          }
-        }
-      })
-      .catch((err) => console.error("Error loading classrooms:", err));
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const loadClassrooms = (preferredId?: string) => {
+    const data = readLocalClassrooms();
+    setClassrooms(data);
+    if (preferredId && data.some((c) => c.id === preferredId)) {
+      setSelectedClassId(preferredId);
+    } else if (data.length > 0 && !data.some((c) => c.id === selectedClassId)) {
+      setSelectedClassId(data[0].id);
+    } else if (data.length === 0) {
+      setSelectedClassId("");
+    }
   };
 
   useEffect(() => {
     loadClassrooms();
   }, []);
 
-  const activeClassroom = classrooms.find((c) => c.id === selectedClassId) || classrooms[0];
+  const activeClassroom =
+    classrooms.find((c) => c.id === selectedClassId) || classrooms[0];
 
   useEffect(() => {
     if (activeClassroom && activeClassroom.students) {
-      const initial: Record<string, "present" | "absent" | "late"> = {};
+      const savedForDate = activeClassroom.attendanceHistory?.[attendanceDate] || {};
+      const initial: Record<string, AttendanceStatus> = {};
       activeClassroom.students.forEach((s) => {
-        initial[s.id] = "present";
+        initial[s.id] = savedForDate[s.id] || "present";
       });
       setAttendanceEntries(initial);
+    } else {
+      setAttendanceEntries({});
     }
-  }, [selectedClassId, classrooms]);
+  }, [activeClassroom?.id, activeClassroom?.students, attendanceDate]);
 
   const handleCreateClassroom = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newClassName.trim()) return;
 
-    fetch("/api/classrooms", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newClassName,
-        grade: newClassGrade,
-        subject: newClassSubject,
-        teacherName: "أ. وضاح زليل",
-      }),
-    })
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success) {
-          setShowAddClassModal(false);
-          setNewClassName("");
-          loadClassrooms();
-          setSelectedClassId(resData.classroom.id);
-        }
-      })
-      .catch((err) => alert("خطأ في إنشاء الفصل"));
+    const newClass: StoredClassroom = {
+      id: `cls_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: newClassName.trim(),
+      grade: newClassGrade,
+      subject: newClassSubject.trim() || "اللغة العربية",
+      teacherName: "أ. وضاح زليل",
+      createdAt: new Date().toISOString(),
+      students: [],
+      attendanceHistory: {},
+    } as StoredClassroom;
+
+    const updated = [...readLocalClassrooms(), newClass];
+    if (!writeLocalClassrooms(updated)) {
+      alert(isAr ? "تعذر حفظ الفصل في التخزين المحلي" : "Failed to save classroom locally");
+      return;
+    }
+
+    setClassrooms(updated);
+    setSelectedClassId(newClass.id);
+    setShowAddClassModal(false);
+    setNewClassName("");
+    setSaveMessage(isAr ? "تم إنشاء الفصل وحفظه محلياً." : "Classroom saved locally.");
+    setTimeout(() => setSaveMessage(""), 2500);
   };
 
   const handleAddStudent = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStudentName.trim() || !selectedClassId) return;
+    if (!newStudentName.trim() || !activeClassroom) return;
 
-    fetch(`/api/classrooms/${selectedClassId}/students`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newStudentName,
-        homework: newStudentHw,
-        participation: newStudentPart,
-        exam: newStudentExam,
-        notes: newStudentNotes,
-      }),
-    })
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success) {
-          setShowAddStudentModal(false);
-          setNewStudentName("");
-          setNewStudentNotes("");
-          loadClassrooms();
-        }
-      })
-      .catch((err) => alert("خطأ في إضافة الطالب"));
+    const hw = Math.max(0, Math.min(30, Number(newStudentHw) || 0));
+    const part = Math.max(0, Math.min(20, Number(newStudentPart) || 0));
+    const exam = Math.max(0, Math.min(50, Number(newStudentExam) || 0));
+    const finalScore = hw + part + exam;
+
+    const newStudent: Student = {
+      id: `stu_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: newStudentName.trim(),
+      homework: hw,
+      participation: part,
+      exam,
+      finalScore,
+      notes: newStudentNotes.trim(),
+    } as Student;
+
+    const updated = readLocalClassrooms().map((cls) =>
+      cls.id === activeClassroom.id
+        ? { ...cls, students: [...(cls.students || []), newStudent] }
+        : cls
+    );
+
+    if (!writeLocalClassrooms(updated)) {
+      alert(isAr ? "تعذر حفظ الطالب في التخزين المحلي" : "Failed to save student locally");
+      return;
+    }
+
+    setClassrooms(updated);
+    setShowAddStudentModal(false);
+    setNewStudentName("");
+    setNewStudentNotes("");
+    setNewStudentHw(25);
+    setNewStudentPart(15);
+    setNewStudentExam(40);
   };
 
   const handleDeleteClassroom = (id: string) => {
-    if (confirm(isAr ? "هل أنت تأكد من حذف هذا الفصل وسجلات طلابه؟" : "Delete classroom?")) {
-      fetch(`/api/classrooms/${id}`, { method: "DELETE" })
-        .then(() => loadClassrooms())
-        .catch((err) => console.error(err));
+    if (!confirm(isAr ? "هل أنت متأكد من حذف هذا الفصل وسجلات طلابه؟" : "Delete classroom?")) {
+      return;
     }
+    const updated = readLocalClassrooms().filter((c) => c.id !== id);
+    writeLocalClassrooms(updated);
+    setClassrooms(updated);
+    setSelectedClassId(updated[0]?.id || "");
   };
 
   const handleSaveAttendance = () => {
-    if (!selectedClassId) return;
-    const entriesArray = Object.entries(attendanceEntries).map(([sId, st]) => ({
-      studentId: sId,
-      status: st,
-    }));
+    if (!activeClassroom) return;
 
-    fetch(`/api/classrooms/${selectedClassId}/attendance`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        date: attendanceDate,
-        entries: entriesArray,
-        recordedBy: "أ. وضاح زليل",
-      }),
-    })
-      .then((res) => res.json())
-      .then((resData) => {
-        if (resData.success) {
-          setSaveMessage(isAr ? "تم حفظ سجل الحضور والغياب بنجاح!" : "Attendance saved successfully!");
-          setTimeout(() => setSaveMessage(""), 3000);
+    const updated = readLocalClassrooms().map((cls) => {
+      if (cls.id !== activeClassroom.id) return cls;
+      const history = { ...(cls.attendanceHistory || {}) };
+      history[attendanceDate] = { ...attendanceEntries };
+      return { ...cls, attendanceHistory: history };
+    });
+
+    if (!writeLocalClassrooms(updated)) {
+      alert(isAr ? "فشل حفظ سجل الحضور محلياً" : "Failed to save attendance locally");
+      return;
+    }
+
+    setClassrooms(updated);
+    setSaveMessage(
+      isAr
+        ? "تم حفظ سجل الحضور والغياب محلياً بنجاح!"
+        : "Attendance saved locally!"
+    );
+    setTimeout(() => setSaveMessage(""), 3000);
+  };
+
+  const handleExportJson = () => {
+    const data = readLocalClassrooms();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `classrooms-backup-${new Date().toISOString().split("T")[0]}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJson = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || "[]"));
+        if (!Array.isArray(parsed)) {
+          alert(isAr ? "صيغة ملف النسخة الاحتياطية غير صالحة" : "Invalid backup file format");
+          return;
         }
-      })
-      .catch((err) => alert("فشل حفظ الحضور"));
+        writeLocalClassrooms(parsed);
+        setClassrooms(parsed);
+        setSelectedClassId(parsed[0]?.id || "");
+        setSaveMessage(isAr ? "تم استيراد الفصول بنجاح." : "Classrooms imported successfully.");
+        setTimeout(() => setSaveMessage(""), 3000);
+      } catch {
+        alert(isAr ? "تعذر قراءة ملف JSON" : "Failed to parse JSON file");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
   };
 
   return (
@@ -184,19 +267,46 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
             </h2>
             <p className="text-xs text-slate-300 mt-1">
               {isAr
-                ? "تنظيم الطلاب حسب المواد والصفوف، تسجيل الحضور والغياب اليومي، ومتابعة الدرجات والملاحظات"
-                : "Manage class rosters, daily attendance, notes, and student performance"}
+                ? "وضع التخزين المحلي مفعل: تُحفظ الفصول والطلاب والحضور تلقائياً على جهازك مع دعم النسخ الاحتياطي"
+                : "Local storage active: rosters and attendance persist on your device with JSON backup"}
             </p>
           </div>
         </div>
 
-        <button
-          onClick={() => setShowAddClassModal(true)}
-          className="px-4 py-2.5 rounded-lg text-xs font-bold text-[#1A365D] bg-[#C5A021] hover:bg-amber-400 flex items-center gap-2 cursor-pointer shadow-md transition-all"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isAr ? "إنشاء فصل دراسي جديد" : "Create New Classroom"}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportJson}
+            className="px-3 py-2.5 rounded-lg text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/20 flex items-center gap-1.5 cursor-pointer transition-all"
+          >
+            <Download className="w-4 h-4 text-[#C5A021]" />
+            <span>{isAr ? "تصدير JSON" : "Export JSON"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="px-3 py-2.5 rounded-lg text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/20 flex items-center gap-1.5 cursor-pointer transition-all"
+          >
+            <Upload className="w-4 h-4 text-emerald-300" />
+            <span>{isAr ? "استيراد JSON" : "Import JSON"}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImportJson}
+            className="hidden"
+          />
+
+          <button
+            onClick={() => setShowAddClassModal(true)}
+            className="px-4 py-2.5 rounded-lg text-xs font-bold text-[#1A365D] bg-[#C5A021] hover:bg-amber-400 flex items-center gap-2 cursor-pointer shadow-md transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isAr ? "إنشاء فصل دراسي جديد" : "Create New Classroom"}</span>
+          </button>
+        </div>
       </div>
 
       {/* Empty State when no classrooms exist */}
@@ -231,7 +341,7 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
               key={cls.id}
               onClick={() => setSelectedClassId(cls.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold font-serif transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                cls.id === selectedClassId
+                cls.id === activeClassroom?.id
                   ? "bg-[#1A365D] text-[#C5A021] border-2 border-[#C5A021] shadow-sm"
                   : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
               }`}
@@ -252,7 +362,7 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
           {/* Header Bar */}
           <div className="p-5 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-lg font-bold font-serif text-[#1A365D]">
                   {activeClassroom.name}
                 </h3>
@@ -264,11 +374,13 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                {isAr ? "المعلم المسؤول:" : "Teacher:"} {activeClassroom.teacherName} | {isAr ? "تاريخ الإنشاء:" : "Created:"} {new Date(activeClassroom.createdAt).toLocaleDateString()}
+                {isAr ? "المعلم المسؤول:" : "Teacher:"} {activeClassroom.teacherName} |{" "}
+                {isAr ? "تاريخ الإنشاء:" : "Created:"}{" "}
+                {new Date(activeClassroom.createdAt).toLocaleDateString()}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="bg-white p-1 rounded-xl border border-slate-300 flex items-center gap-1 text-xs">
                 <button
                   onClick={() => setActiveTab("students")}
@@ -328,10 +440,12 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {(!activeClassroom.students || activeClassroom.students.length === 0) ? (
+                    {!activeClassroom.students || activeClassroom.students.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="p-8 text-center text-slate-500 font-serif">
-                          {isAr ? "لا يوجد طلاب مضافين لهذا الفصل بعد. اضغط على 'إضافة طالب' لإدخال أسماء الطلاب." : "No students added yet."}
+                          {isAr
+                            ? "لا يوجد طلاب مضافين لهذا الفصل بعد. اضغط على 'إضافة طالب' لإدخال أسماء الطلاب."
+                            : "No students added yet."}
                         </td>
                       </tr>
                     ) : (
@@ -381,7 +495,7 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
           {/* Tab 2: Daily Attendance */}
           {activeTab === "attendance" && (
             <div className="p-5 space-y-5">
-              <div className="flex items-center justify-between bg-amber-50 p-4 rounded-xl border border-amber-200">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-amber-50 p-4 rounded-xl border border-amber-200">
                 <div className="flex items-center gap-3">
                   <Calendar className="w-5 h-5 text-[#1A365D]" />
                   <span className="font-bold text-xs text-[#1A365D] font-serif">
@@ -405,24 +519,26 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
               </div>
 
               {saveMessage && (
-                <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 p-3 rounded-lg text-xs font-bold flex items-center gap-2 animate-pulse">
+                <div className="bg-emerald-50 border border-emerald-300 text-emerald-800 p-3 rounded-lg text-xs font-bold flex items-center gap-2">
                   <CheckCircle className="w-4 h-4 text-emerald-600" />
                   <span>{saveMessage}</span>
                 </div>
               )}
 
               <div className="space-y-3">
-                {(!activeClassroom.students || activeClassroom.students.length === 0) ? (
+                {!activeClassroom.students || activeClassroom.students.length === 0 ? (
                   <p className="text-center text-slate-500 py-6 font-serif text-xs">
-                    {isAr ? "أضف طلاباً للفصل أولاً لتتمكن من تسجيل الحضور والغياب." : "Add students first to record attendance."}
+                    {isAr
+                      ? "أضف طلاباً للفصل أولاً لتتمكن من تسجيل الحضور والغياب."
+                      : "Add students first to record attendance."}
                   </p>
                 ) : (
                   activeClassroom.students.map((st) => {
-                    const status = attendanceEntries[st.id] || "present";
+                    const status: AttendanceStatus = attendanceEntries[st.id] || "present";
                     return (
                       <div
                         key={st.id}
-                        className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-4"
+                        className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-4"
                       >
                         <span className="font-bold text-xs text-[#1A365D] font-serif">{st.name}</span>
 
@@ -489,7 +605,9 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
 
             <form onSubmit={handleCreateClassroom} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "اسم الفصل والشعبة:" : "Classroom Name:"}</label>
+                <label className="block font-bold text-[#1A365D] mb-1">
+                  {isAr ? "اسم الفصل والشعبة:" : "Classroom Name:"}
+                </label>
                 <input
                   type="text"
                   required
@@ -501,7 +619,9 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "الصف الدراسي:" : "Grade:"}</label>
+                <label className="block font-bold text-[#1A365D] mb-1">
+                  {isAr ? "الصف الدراسي:" : "Grade:"}
+                </label>
                 <select
                   value={newClassGrade}
                   onChange={(e) => setNewClassGrade(e.target.value)}
@@ -517,7 +637,9 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "المادة الدراسية:" : "Subject:"}</label>
+                <label className="block font-bold text-[#1A365D] mb-1">
+                  {isAr ? "المادة الدراسية:" : "Subject:"}
+                </label>
                 <input
                   type="text"
                   value={newClassSubject}
@@ -556,7 +678,9 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
 
             <form onSubmit={handleAddStudent} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "اسم الطالب الرباعي:" : "Full Name:"}</label>
+                <label className="block font-bold text-[#1A365D] mb-1">
+                  {isAr ? "اسم الطالب الرباعي:" : "Full Name:"}
+                </label>
                 <input
                   type="text"
                   required
@@ -569,9 +693,12 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "الواجبات (30):" : "Homework:"}</label>
+                  <label className="block font-bold text-[#1A365D] mb-1">
+                    {isAr ? "الواجبات (30):" : "Homework:"}
+                  </label>
                   <input
                     type="number"
+                    min={0}
                     max={30}
                     value={newStudentHw}
                     onChange={(e) => setNewStudentHw(Number(e.target.value))}
@@ -579,9 +706,12 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "المشاركة (20):" : "Participation:"}</label>
+                  <label className="block font-bold text-[#1A365D] mb-1">
+                    {isAr ? "المشاركة (20):" : "Participation:"}
+                  </label>
                   <input
                     type="number"
+                    min={0}
                     max={20}
                     value={newStudentPart}
                     onChange={(e) => setNewStudentPart(Number(e.target.value))}
@@ -589,9 +719,12 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "الاختبار (50):" : "Exam:"}</label>
+                  <label className="block font-bold text-[#1A365D] mb-1">
+                    {isAr ? "الاختبار (50):" : "Exam:"}
+                  </label>
                   <input
                     type="number"
+                    min={0}
                     max={50}
                     value={newStudentExam}
                     onChange={(e) => setNewStudentExam(Number(e.target.value))}
@@ -601,7 +734,9 @@ export default function ClassroomManager({ isAr }: ClassroomManagerProps) {
               </div>
 
               <div>
-                <label className="block font-bold text-[#1A365D] mb-1">{isAr ? "ملاحظات وتوجيهات المعلم:" : "Notes:"}</label>
+                <label className="block font-bold text-[#1A365D] mb-1">
+                  {isAr ? "ملاحظات وتوجيهات المعلم:" : "Notes:"}
+                </label>
                 <input
                   type="text"
                   value={newStudentNotes}
