@@ -31,6 +31,7 @@ jobs:
         run: npm run build
         env:
           VITE_BASE: /Remix1-new/
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -45,3 +46,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+```[cite: 3]
+
+تأكد فقط من إضافة `VITE_API_URL` داخل **Settings → Secrets and variables → Actions** في مستودع `Remix1-new`، ثم ارفع الملف وانتظر نجاح **Actions**.
